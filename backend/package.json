@@ -3,15 +3,16 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/presentation/main.ts",
-    "start": "node --experimental-strip-types src/presentation/main.ts"
+    "dev": "tsx watch --env-file=.env src/presentation/main.ts",
+    "start": "node --experimental-strip-types --env-file=.env src/presentation/main.ts",
+    "test": "vitest run"
   },
   "dependencies": {
-    "@hono/zod-validator": "^0.4.3",
-    "openai": "^4.82.0",
     "@hono/node-server": "^1.13.7",
+    "@hono/zod-validator": "^0.4.3",
     "bplist-creator": "^0.1.1",
     "hono": "^4.7.0",
+    "openai": "^4.82.0",
     "uuid": "^11.0.5",
     "zod": "^3.24.2"
   },
@@ -19,6 +20,7 @@
     "@types/node": "^22.10.0",
     "@types/uuid": "^10.0.0",
     "tsx": "^4.19.2",
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "vitest": "^3.2.4"
   }
 }

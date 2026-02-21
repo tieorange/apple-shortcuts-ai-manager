@@ -1,8 +1,9 @@
-import { memo } from "react";
+import { memo, useMemo } from "react";
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import type { CatalogAction } from "@/domain/types";
 import { getActionIcon, getCategoryColor } from "@/presentation/utils/actionIcons";
 import { cn } from "@/presentation/utils/cn";
+import { AlertTriangle } from "lucide-react";
 
 export interface ActionNodeData extends Record<string, unknown> {
     actionIdentifier: string;
@@ -17,18 +18,40 @@ export const ActionNode = memo(({ data, selected }: NodeProps) => {
     const Icon = getActionIcon(nodeData.actionIdentifier);
     const colorClass = getCategoryColor(nodeData.category);
 
+    // Compute missing required parameters
+    const missingParams = useMemo(() => {
+        if (!nodeData.catalogAction) return [];
+        return nodeData.catalogAction.parameters.filter(
+            (p) =>
+                p.required &&
+                (nodeData.parameters[p.key] === undefined ||
+                    nodeData.parameters[p.key] === null ||
+                    nodeData.parameters[p.key] === "")
+        );
+    }, [nodeData.catalogAction, nodeData.parameters]);
+
     // Show first 2 parameter previews (key: value)
     const paramEntries = Object.entries(nodeData.parameters ?? {}).slice(0, 2);
 
     return (
         <div
             className={cn(
-                "min-w-[200px] max-w-[260px] rounded-xl border bg-zinc-900 shadow-xl transition-all duration-150",
+                "min-w-[200px] max-w-[260px] rounded-xl border bg-zinc-900 shadow-xl transition-all duration-150 relative",
                 selected
                     ? "border-brand-500 ring-2 ring-brand-500/30"
                     : "border-zinc-700/60 hover:border-zinc-600"
             )}
         >
+            {/* Warning indicator */}
+            {missingParams.length > 0 && (
+                <div
+                    className="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-yellow-500 shadow-sm"
+                    title={`Missing required parameters: ${missingParams.map((p) => p.label).join(", ")}`}
+                >
+                    <AlertTriangle size={12} className="text-yellow-950" />
+                </div>
+            )}
+
             {/* Top handle (input) */}
             <Handle
                 type="target"

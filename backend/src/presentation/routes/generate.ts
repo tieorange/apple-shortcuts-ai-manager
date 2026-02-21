@@ -1,12 +1,27 @@
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
-import { GenerateRequestSchema } from "../../domain/models.ts";
-import { GenerateShortcutUseCase } from "../../application/useCases.ts";
-import { AIClient } from "../../infrastructure/anthropicClient.ts";
-import { UserInputError, GenerationError } from "../../application/useCases.ts";
+import { readFileSync } from "fs";
+import { fileURLToPath } from "url";
+import { dirname, join } from "path";
+import { GenerateRequestSchema } from "../../domain/models";
+import type { CatalogAction } from "../../domain/models";
+import { GenerateShortcutUseCase } from "../../application/useCases";
+import { AIClient } from "../../infrastructure/anthropicClient";
+import { UserInputError, GenerationError } from "../../application/useCases";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
 
 const ai = new AIClient();
-const generateUseCase = new GenerateShortcutUseCase(ai);
+
+const catalogPath = join(
+    __dirname,
+    "../../infrastructure/data/action_catalog.json"
+);
+const raw = readFileSync(catalogPath, "utf-8");
+const catalog = JSON.parse(raw) as CatalogAction[];
+
+const generateUseCase = new GenerateShortcutUseCase(ai, catalog);
 
 export const generateRouter = new Hono();
 
@@ -29,7 +44,7 @@ generateRouter.post(
         try {
             const result = await generateUseCase.execute(prompt);
             return c.json(result, 200);
-        } catch (err) {
+        } catch (err: any) {
             if (err instanceof UserInputError) {
                 return c.json({ error: err.message }, 400);
             }

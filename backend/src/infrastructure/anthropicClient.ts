@@ -14,7 +14,7 @@ import type { AIPort, GenerateResult } from "../application/interfaces.ts";
 // so we use the official `openai` npm package for all of them.
 // ---------------------------------------------------------------------------
 
-type Provider = "anthropic" | "openrouter" | "requesty";
+type Provider = "anthropic" | "openrouter" | "requesty" | "mock";
 
 const PROVIDER_CONFIG: Record<
     Provider,
@@ -39,12 +39,16 @@ const PROVIDER_CONFIG: Record<
         baseURL: "https://router.requesty.ai/v1",
         defaultModel: "anthropic/claude-3-5-sonnet-20241022",
     },
+    mock: {
+        baseURL: "http://localhost",
+        defaultModel: "mock",
+    },
 };
 
 function resolveProvider(): Provider {
     const raw = (process.env.AI_PROVIDER ?? "anthropic").toLowerCase();
-    if (raw === "openrouter" || raw === "requesty" || raw === "anthropic") {
-        return raw;
+    if (raw === "openrouter" || raw === "requesty" || raw === "anthropic" || raw === "mock") {
+        return raw as Provider;
     }
     console.warn(
         `[ai] Unknown AI_PROVIDER "${raw}", falling back to "anthropic".`
@@ -188,7 +192,7 @@ export class AIClient implements AIPort {
         const config = PROVIDER_CONFIG[this.providerName];
 
         const apiKey = process.env.AI_API_KEY ?? process.env.ANTHROPIC_API_KEY;
-        if (!apiKey) {
+        if (!apiKey && this.providerName !== "mock") {
             throw new Error(
                 "No API key found. Set AI_API_KEY (or ANTHROPIC_API_KEY for Anthropic provider)."
             );
@@ -211,6 +215,33 @@ export class AIClient implements AIPort {
         prompt: string,
         catalog: CatalogAction[]
     ): Promise<GenerateResult> {
+        if (this.providerName === "mock") {
+            console.log("[ai] MOCK MODE: Returning static shortcut instead of calling LLM.");
+            await new Promise((resolve) => setTimeout(resolve, 800)); // Simulate slight network delay
+            return {
+                workflow: {
+                    name: "Mock Pomodoro Timer",
+                    icon: { glyph: 59650, color: 4282601983 },
+                    actions: [
+                        {
+                            id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+                            actionIdentifier: "is.workflow.actions.timer",
+                            parameters: { WFTimerDuration: 1500 } // 25 minutes
+                        },
+                        {
+                            id: "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+                            actionIdentifier: "is.workflow.actions.notification",
+                            parameters: {
+                                WFNotificationActionTitle: "Pomodoro Finished!",
+                                WFNotificationActionBody: "Take a 5 minute break."
+                            }
+                        }
+                    ]
+                },
+                warnings: ["Using mock AI provider. No real AI request was made."]
+            };
+        }
+
         const systemPrompt = buildSystemPrompt(catalog, OUTPUT_SCHEMA);
         const catalogIdentifiers = new Set(catalog.map((a) => a.identifier));
         return this.attemptGenerate(prompt, systemPrompt, catalogIdentifiers);

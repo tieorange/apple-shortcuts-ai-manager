@@ -24,12 +24,12 @@ import { ActionCatalogSidebar } from "./ActionCatalogSidebar";
 import { ParameterInspector } from "./ParameterInspector";
 import { EditorHeader } from "./EditorHeader";
 import { v4 as uuidv4 } from "uuid";
+import dagre from "dagre";
 
 const NODE_TYPES = { action: ActionNode };
 
 // Vertical spacing between auto-laid-out nodes
 const NODE_HEIGHT = 90;
-const NODE_GAP = 30;
 
 interface Props {
     catalog: CatalogAction[];
@@ -42,14 +42,13 @@ function EditorInner({ catalog }: Props) {
     const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
 
     // ---------------------------------------------------------------------------
-    // Convert workflow actions → React Flow nodes
+    // Convert workflow actions → React Flow nodes & edges
     // ---------------------------------------------------------------------------
-    const initialNodes = useMemo<Node<ActionNodeData>[]>(() => {
-        if (!workflow) return [];
-        return workflow.actions.map((action, i) => {
-            const catalogAction = catalog.find(
-                (c) => c.identifier === action.actionIdentifier
-            );
+    const { initialNodes, initialEdges } = useMemo(() => {
+        if (!workflow) return { initialNodes: [], initialEdges: [] };
+
+        const nodes: Node<ActionNodeData>[] = workflow.actions.map((action) => {
+            const catalogAction = catalog.find((c) => c.identifier === action.actionIdentifier);
             const nodeData: ActionNodeData = {
                 actionIdentifier: action.actionIdentifier,
                 actionName: catalogAction?.name ?? action.actionIdentifier.split(".").pop() ?? action.actionIdentifier,
@@ -60,24 +59,75 @@ function EditorInner({ catalog }: Props) {
             return {
                 id: action.id,
                 type: "action",
-                position: { x: 320, y: i * (NODE_HEIGHT + NODE_GAP) + 20 },
+                position: { x: 0, y: 0 }, // Assigned by dagre below
                 data: nodeData,
                 deletable: true,
             } satisfies Node<ActionNodeData>;
         });
-    }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-    // Edges: connect consecutive actions with a simple directed edge
-    const initialEdges = useMemo<Edge[]>(() => {
-        if (!workflow || workflow.actions.length < 2) return [];
-        return workflow.actions.slice(0, -1).map((action, i) => ({
-            id: `e-${action.id}-${workflow.actions[i + 1].id}`,
-            source: action.id,
-            target: workflow.actions[i + 1].id,
-            style: { stroke: "#7c3aed", strokeWidth: 2 },
-            animated: false,
-        }));
-    }, []); // eslint-disable-line react-hooks/exhaustive-deps
+        const edges: Edge[] = [];
+
+        // 1. Sequential execution edges
+        if (workflow.actions.length > 1) {
+            for (let i = 0; i < workflow.actions.length - 1; i++) {
+                edges.push({
+                    id: `e-${workflow.actions[i].id}-${workflow.actions[i + 1].id}`,
+                    source: workflow.actions[i].id,
+                    target: workflow.actions[i + 1].id,
+                    style: { stroke: "#7c3aed", strokeWidth: 2 },
+                    animated: false,
+                });
+            }
+        }
+
+        // 2. Data flow edges (Magic Variables)
+        workflow.actions.forEach((targetAction) => {
+            Object.values(targetAction.parameters).forEach((paramValue) => {
+                const isMagicVarObj =
+                    typeof paramValue === "object" &&
+                    paramValue !== null &&
+                    "WFSerializationType" in (paramValue as Record<string, unknown>);
+
+                if (isMagicVarObj) {
+                    const magic = paramValue as any;
+                    const sourceId = magic.Value?.OutputUUID;
+                    if (sourceId) {
+                        edges.push({
+                            id: `mv-${sourceId}-${targetAction.id}`,
+                            source: sourceId,
+                            target: targetAction.id,
+                            style: { stroke: "#3b82f6", strokeWidth: 2, strokeDasharray: "5 5" },
+                            animated: true,
+                        });
+                    }
+                }
+            });
+        });
+
+        // Generate DAG layout
+        const dagreGraph = new dagre.graphlib.Graph();
+        dagreGraph.setDefaultEdgeLabel(() => ({}));
+        dagreGraph.setGraph({ rankdir: "TB", nodesep: 50, ranksep: 50 });
+
+        nodes.forEach((node) => {
+            dagreGraph.setNode(node.id, { width: 260, height: NODE_HEIGHT });
+        });
+        edges.forEach((edge) => {
+            dagreGraph.setEdge(edge.source, edge.target);
+        });
+
+        dagre.layout(dagreGraph);
+
+        nodes.forEach((node) => {
+            const nodeWithPosition = dagreGraph.node(node.id);
+            node.position = {
+                x: nodeWithPosition.x - 260 / 2 + 320, // Center horizontally + offset
+                y: nodeWithPosition.y - NODE_HEIGHT / 2 + 40, // Center vertically + top padding
+            };
+        });
+
+        return { initialNodes: nodes, initialEdges: edges };
+    }, [workflow, catalog]);
 
     const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
     const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);

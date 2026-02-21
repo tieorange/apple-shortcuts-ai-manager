@@ -1,6 +1,6 @@
-import type { Action, CatalogAction, CatalogParameter } from "@/domain/types";
+import type { Action, CatalogAction, CatalogParameter, MagicVariableValue } from "@/domain/types";
 import { useWorkflowStore } from "@/presentation/store/workflowStore";
-import { X } from "lucide-react";
+import { X, CornerDownRight } from "lucide-react";
 import { cn } from "@/presentation/utils/cn";
 
 interface Props {
@@ -10,9 +10,9 @@ interface Props {
 }
 
 export function ParameterInspector({ selectedAction, catalogActions, onClose }: Props) {
-    const updateAction = useWorkflowStore((s) => s.updateAction);
+    const { workflow, updateAction } = useWorkflowStore();
 
-    if (!selectedAction) {
+    if (!selectedAction || !workflow) {
         return (
             <aside className="flex h-full w-72 flex-col items-center justify-center border-l border-zinc-800 bg-zinc-950 p-6 text-center">
                 <div className="rounded-lg border border-zinc-800 bg-zinc-900 p-4">
@@ -28,10 +28,14 @@ export function ParameterInspector({ selectedAction, catalogActions, onClose }: 
         (a) => a.identifier === selectedAction.actionIdentifier
     );
 
+    // Compute upstream actions (actions that occur before this one)
+    const actionIndex = workflow.actions.findIndex(a => a.id === selectedAction.id);
+    const upstreamActions = actionIndex > 0 ? workflow.actions.slice(0, actionIndex) : [];
+
     const handleChange = (key: string, value: unknown) => {
         updateAction(selectedAction.id, {
             ...selectedAction.parameters,
-            [key]: value as string | number | boolean,
+            [key]: value as string | number | boolean | Record<string, unknown>,
         });
     };
 
@@ -67,6 +71,8 @@ export function ParameterInspector({ selectedAction, catalogActions, onClose }: 
                             key={param.key}
                             param={param}
                             value={selectedAction.parameters[param.key]}
+                            upstreamActions={upstreamActions}
+                            catalogActions={catalogActions}
                             onChange={(v) => handleChange(param.key, v)}
                         />
                     ))
@@ -83,14 +89,18 @@ export function ParameterInspector({ selectedAction, catalogActions, onClose }: 
 interface FieldProps {
     param: CatalogParameter;
     value: unknown;
+    upstreamActions: Action[];
+    catalogActions: CatalogAction[];
     onChange: (value: unknown) => void;
 }
 
-function ParameterField({ param, value, onChange }: FieldProps) {
-    const isMagicVar =
+function ParameterField({ param, value, upstreamActions, catalogActions, onChange }: FieldProps) {
+    const isMagicVarObj =
         typeof value === "object" &&
         value !== null &&
         "WFSerializationType" in (value as Record<string, unknown>);
+
+    const magicValue = isMagicVarObj ? (value as any).Value as MagicVariableValue : null;
 
     const inputBase = cn(
         "w-full rounded-md border border-zinc-700 bg-zinc-900 px-2.5 py-1.5",
@@ -105,12 +115,59 @@ function ParameterField({ param, value, onChange }: FieldProps) {
                 {param.required && <span className="text-brand-400">*</span>}
             </label>
 
-            {isMagicVar ? (
-                <div className="rounded-md border border-dashed border-brand-700 bg-brand-900/20 px-2.5 py-1.5">
-                    <span className="font-mono text-[11px] text-brand-300">‹magic variable›</span>
-                    <p className="mt-0.5 text-[10px] text-zinc-600">
-                        Connected via node edge. Edit by rewiring.
-                    </p>
+            {param.type === "magicVariable" ? (
+                <div className="space-y-1.5">
+                    <select
+                        value={magicValue ? magicValue.OutputUUID : (typeof value === "string" ? value : "")}
+                        onChange={(e) => {
+                            const selectedId = e.target.value;
+                            if (!selectedId) {
+                                onChange(""); // Reset to string empty if None selected
+                            } else {
+                                const sourceAction = upstreamActions.find(a => a.id === selectedId);
+                                const sourceCatalog = catalogActions.find(c => c.identifier === sourceAction?.actionIdentifier);
+                                onChange({
+                                    Value: {
+                                        Type: "ActionOutput",
+                                        OutputUUID: selectedId,
+                                        OutputName: sourceCatalog?.name ?? "Output"
+                                    },
+                                    WFSerializationType: "WFTextTokenAttachment"
+                                });
+                            }
+                        }}
+                        className={cn(inputBase, "cursor-pointer font-mono text-[11px]")}
+                    >
+                        <option value="" className="bg-zinc-900 text-zinc-500">-- Enter Text manually --</option>
+                        {upstreamActions.map((act) => {
+                            const c = catalogActions.find(c => c.identifier === act.actionIdentifier);
+                            return (
+                                <option key={act.id} value={act.id} className="bg-zinc-900">
+                                    Output of {c?.name ?? act.actionIdentifier}
+                                </option>
+                            );
+                        })}
+                    </select>
+
+                    {!magicValue && (
+                        <input
+                            type="text"
+                            value={typeof value === "string" ? value : ""}
+                            onChange={(e) => onChange(e.target.value)}
+                            placeholder="Static text value..."
+                            className={inputBase}
+                        />
+                    )}
+                </div>
+            ) : (param.type as string) === "magicVariable" ? (
+                // Fallback display if an AI stuck a MagicVariable in a non-magicVariable field
+                <div className="rounded-md border border-dashed border-brand-700 bg-brand-900/20 px-2.5 py-1.5 flex flex-col gap-1">
+                    <div className="flex items-center gap-1.5">
+                        <CornerDownRight size={12} className="text-brand-400" />
+                        <span className="font-mono text-[11px] text-brand-300">
+                            {magicValue?.OutputName ?? "Variable"}
+                        </span>
+                    </div>
                 </div>
             ) : param.type === "boolean" ? (
                 <button

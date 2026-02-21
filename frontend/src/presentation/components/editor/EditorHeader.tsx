@@ -4,6 +4,8 @@ import {
     Loader2,
     RefreshCw,
     AlertTriangle,
+    Undo2,
+    Redo2,
 } from "lucide-react";
 import { useWorkflowStore } from "@/presentation/store/workflowStore";
 import { cn } from "@/presentation/utils/cn";
@@ -52,6 +54,25 @@ export function EditorHeader() {
 
             {/* Action buttons */}
             <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1 border-r border-zinc-800 pr-2 mr-1">
+                    <button
+                        onClick={() => useWorkflowStore.temporal.getState().undo()}
+                        disabled={useWorkflowStore.temporal.getState().pastStates.length === 0}
+                        title="Undo"
+                        className="rounded-md p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 disabled:opacity-30 disabled:hover:bg-transparent"
+                    >
+                        <Undo2 size={14} />
+                    </button>
+                    <button
+                        onClick={() => useWorkflowStore.temporal.getState().redo()}
+                        disabled={useWorkflowStore.temporal.getState().futureStates.length === 0}
+                        title="Redo"
+                        className="rounded-md p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 disabled:opacity-30 disabled:hover:bg-transparent"
+                    >
+                        <Redo2 size={14} />
+                    </button>
+                </div>
+
                 <button
                     onClick={reset}
                     title="Start over"

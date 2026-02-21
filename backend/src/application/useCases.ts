@@ -2,15 +2,15 @@ import { readFileSync } from "fs";
 import { createRequire } from "module";
 import { fileURLToPath } from "url";
 import { dirname, join } from "path";
-import { WorkflowSchema } from "../domain/models.ts";
-import type { CatalogAction, Workflow } from "../domain/models.ts";
+import { WorkflowSchema } from "../domain/models";
+import type { CatalogAction, Workflow } from "../domain/models";
 import type {
     AIPort,
     GenerateResult,
     PlistGeneratorPort,
     SignerPort,
-} from "./interfaces.ts";
-import { SigningError } from "./interfaces.ts";
+} from "./interfaces";
+import { SigningError } from "./interfaces";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -20,16 +20,10 @@ const __dirname = dirname(__filename);
 // ---------------------------------------------------------------------------
 
 export class GenerateShortcutUseCase {
-    private readonly catalog: CatalogAction[];
-
-    constructor(private readonly ai: AIPort) {
-        const catalogPath = join(
-            __dirname,
-            "../infrastructure/data/action_catalog.json"
-        );
-        const raw = readFileSync(catalogPath, "utf-8");
-        this.catalog = JSON.parse(raw) as CatalogAction[];
-    }
+    constructor(
+        private readonly ai: AIPort,
+        private readonly catalog: CatalogAction[]
+    ) { }
 
     async execute(prompt: string): Promise<GenerateResult> {
         const trimmed = prompt.trim();
@@ -42,18 +36,49 @@ export class GenerateShortcutUseCase {
             );
         }
 
-        const result = await this.ai.generate(trimmed, this.catalog);
+        const validActionIdentifiers = new Set(this.catalog.map(a => a.identifier));
+        let attempts = 0;
+        let lastFeedback = undefined;
 
-        // Validate the returned workflow against our domain schema
-        const parsed = WorkflowSchema.safeParse(result.workflow);
-        if (!parsed.success) {
-            throw new GenerationError(
-                "The AI generated an invalid workflow structure. Please try again.",
-                parsed.error.flatten()
-            );
+        while (attempts < 3) {
+            attempts++;
+
+            // 1. Generate from AI
+            const result = await this.ai.generate(trimmed, this.catalog, lastFeedback);
+
+            // 2. Validate structure via Zod
+            const parsed = WorkflowSchema.safeParse(result.workflow);
+            if (!parsed.success) {
+                lastFeedback = `Validation failed on previous attempt:\n${JSON.stringify(parsed.error.flatten(), null, 2)}`;
+                console.log("ZOD VALIDATION FAILURE:", parsed.error.flatten());
+                continue;
+            }
+
+            const workflow = parsed.data;
+            const validationErrors: string[] = [];
+
+            // 3. Domain validation (e.g., are action identifiers valid?)
+            for (const action of workflow.actions) {
+                if (!validActionIdentifiers.has(action.actionIdentifier)) {
+                    validationErrors.push(`Invalid actionIdentifier generated: ${action.actionIdentifier}. Must be one of the catalog identifiers.`);
+                }
+            }
+
+            if (validationErrors.length > 0) {
+                lastFeedback = `Validation failed on previous attempt:\n${validationErrors.join('\n')}`;
+                console.log("DOMAIN VALIDATION FAILURE:", validationErrors);
+                continue;
+            }
+
+            // 4. Success! If we took >1 attempt, add a warning
+            if (attempts > 1) {
+                result.warnings.push(`Recovered from validation errors after ${attempts} attempts`);
+            }
+
+            return { workflow, warnings: result.warnings };
         }
 
-        return { workflow: parsed.data, warnings: result.warnings };
+        throw new GenerationError("Generation failed validation after 3 attempts");
     }
 }
 

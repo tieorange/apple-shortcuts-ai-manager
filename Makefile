@@ -19,6 +19,15 @@ install: ## Install all dependencies
 build-frontend: ## Build the frontend for production
 	cd frontend && npm run build
 
+test: ## Run tests in all packages
+	$(MAKE) -j2 test-backend test-frontend
+
+test-backend: ## Run backend unit tests
+	cd backend && npm run test
+
+test-frontend: ## Run frontend unit tests
+	cd frontend && npm run test
+
 .DEFAULT_GOAL := help
 help:
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
