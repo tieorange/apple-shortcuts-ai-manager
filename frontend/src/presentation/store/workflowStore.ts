@@ -24,6 +24,7 @@ interface WorkflowStore {
     removeAction: (id: string) => void;
     reorderActions: (actions: Action[]) => void;
     reset: () => void;
+    clearWorkspace: () => void;
     clearError: () => void;
 
     // Async operations
@@ -99,6 +100,11 @@ export const useWorkflowStore = create<WorkflowStore>()(
                         exportWarning: null,
                     }),
 
+                clearWorkspace: () =>
+                    set((state) =>
+                        state.workflow ? { workflow: { ...state.workflow, actions: [] } } : {}
+                    ),
+
                 clearError: () => set({ error: null }),
 
                 // -----------------------------------------------------------------------
@@ -141,13 +147,12 @@ export const useWorkflowStore = create<WorkflowStore>()(
                         link.click();
                         document.body.removeChild(link);
                         URL.revokeObjectURL(url);
-
-                        set({ isExporting: false });
                     } catch (err) {
                         set({
                             error: err instanceof Error ? err.message : "Export failed.",
-                            isExporting: false,
                         });
+                    } finally {
+                        set({ isExporting: false });
                     }
                 },
             }),

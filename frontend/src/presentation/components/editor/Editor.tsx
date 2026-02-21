@@ -10,6 +10,7 @@ import {
     ReactFlowProvider,
     useReactFlow,
     BackgroundVariant,
+    SelectionMode,
     type Connection,
     type Edge,
     type Node,
@@ -23,6 +24,7 @@ import { ActionNode, type ActionNodeData } from "./ActionNode";
 import { ActionCatalogSidebar } from "./ActionCatalogSidebar";
 import { ParameterInspector } from "./ParameterInspector";
 import { EditorHeader } from "./EditorHeader";
+import { PreviewModal } from "./PreviewModal";
 import { v4 as uuidv4 } from "uuid";
 import dagre from "dagre";
 
@@ -37,9 +39,10 @@ interface Props {
 
 function EditorInner({ catalog }: Props) {
     const { workflow, addAction, removeAction } = useWorkflowStore();
-    const { screenToFlowPosition } = useReactFlow();
+    const { screenToFlowPosition, fitView } = useReactFlow();
 
     const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+    const [showPreview, setShowPreview] = useState(false);
 
     // ---------------------------------------------------------------------------
     // Convert workflow actions → React Flow nodes & edges
@@ -55,6 +58,7 @@ function EditorInner({ catalog }: Props) {
                 category: catalogAction?.category ?? "Unknown",
                 parameters: action.parameters,
                 catalogAction,
+                isTargetConnected: false, // Calculated after edge generation
             };
             return {
                 id: action.id,
@@ -102,6 +106,11 @@ function EditorInner({ catalog }: Props) {
                     }
                 }
             });
+        });
+
+        // Update isTargetConnected for nodes
+        nodes.forEach((node) => {
+            node.data.isTargetConnected = edges.some(e => e.target === node.id);
         });
 
         // Generate DAG layout
@@ -167,6 +176,84 @@ function EditorInner({ catalog }: Props) {
     );
 
     // ---------------------------------------------------------------------------
+    // Click-to-add from sidebar
+    // ---------------------------------------------------------------------------
+    const handleAddActionClick = useCallback((catalogAction: CatalogAction) => {
+        // Offset so nodes cascade instead of perfectly overlapping
+        const currentLength = useWorkflowStore.getState().workflow?.actions.length || 0;
+        const offset = currentLength * 20 % 200;
+        const position = screenToFlowPosition({
+            x: window.innerWidth / 2 + offset,
+            y: window.innerHeight / 2 + offset
+        });
+
+        const newAction = {
+            id: uuidv4(),
+            actionIdentifier: catalogAction.identifier,
+            parameters: Object.fromEntries(
+                catalogAction.parameters
+                    .filter((p) => p.defaultValue !== undefined)
+                    .map((p) => [p.key, p.defaultValue as string])
+            ),
+        };
+
+        addAction(newAction);
+
+        const nodeData: ActionNodeData = {
+            actionIdentifier: catalogAction.identifier,
+            actionName: catalogAction.name,
+            category: catalogAction.category,
+            parameters: newAction.parameters,
+            catalogAction,
+            isTargetConnected: false,
+        };
+
+        setNodes((nds) => [
+            ...nds,
+            {
+                id: newAction.id,
+                type: "action",
+                position: { x: position.x - 130, y: position.y - 45 }, // Offset by half node width/height roughly
+                data: nodeData,
+                deletable: true,
+            } satisfies Node<ActionNodeData>,
+        ]);
+    }, [screenToFlowPosition, addAction, setNodes]);
+
+    // ---------------------------------------------------------------------------
+    // Auto Layout
+    // ---------------------------------------------------------------------------
+    const handleAutoLayout = useCallback(() => {
+        const dagreGraph = new dagre.graphlib.Graph();
+        dagreGraph.setDefaultEdgeLabel(() => ({}));
+        dagreGraph.setGraph({ rankdir: "TB", nodesep: 50, ranksep: 50 });
+
+        nodes.forEach((node) => {
+            dagreGraph.setNode(node.id, { width: 260, height: NODE_HEIGHT });
+        });
+        edges.forEach((edge) => {
+            dagreGraph.setEdge(edge.source, edge.target);
+        });
+
+        dagre.layout(dagreGraph);
+
+        setNodes((nds) =>
+            nds.map((node) => {
+                const nodeWithPosition = dagreGraph.node(node.id);
+                return {
+                    ...node,
+                    position: {
+                        x: nodeWithPosition.x - 260 / 2 + 320,
+                        y: nodeWithPosition.y - NODE_HEIGHT / 2 + 40,
+                    },
+                };
+            })
+        );
+
+        window.requestAnimationFrame(() => fitView({ padding: 0.3, duration: 400 }));
+    }, [nodes, edges, setNodes, fitView]);
+
+    // ---------------------------------------------------------------------------
     // Drag-and-drop from sidebar
     // ---------------------------------------------------------------------------
     const onDragOver = useCallback((e: React.DragEvent) => {
@@ -204,6 +291,7 @@ function EditorInner({ catalog }: Props) {
                 category: catalogAction.category,
                 parameters: newAction.parameters,
                 catalogAction,
+                isTargetConnected: false,
             };
 
             setNodes((nds) => [
@@ -240,10 +328,13 @@ function EditorInner({ catalog }: Props) {
 
     return (
         <div className="flex h-full flex-col bg-zinc-950">
-            <EditorHeader />
+            <EditorHeader
+                onAutoLayout={handleAutoLayout}
+                onTogglePreview={() => setShowPreview(true)}
+            />
 
             <div className="flex flex-1 overflow-hidden">
-                <ActionCatalogSidebar catalog={catalog} />
+                <ActionCatalogSidebar catalog={catalog} onAddActionClick={handleAddActionClick} />
 
                 {/* React Flow Canvas */}
                 <div className="flex-1" onDragOver={onDragOver} onDrop={onDrop}>
@@ -254,12 +345,12 @@ function EditorInner({ catalog }: Props) {
                         onEdgesChange={onEdgesChange}
                         onConnect={onConnect}
                         onNodesDelete={onNodesDelete}
-                        onNodeClick={(_, node) => setSelectedNodeId(node.id)}
-                        onPaneClick={() => setSelectedNodeId(null)}
+                        onSelectionChange={({ nodes }) => setSelectedNodeId(nodes[0]?.id ?? null)}
                         nodeTypes={NODE_TYPES}
                         fitView
                         fitViewOptions={{ padding: 0.3 }}
-                        deleteKeyCode="Backspace"
+                        deleteKeyCode={["Backspace", "Delete"]}
+                        selectionMode={SelectionMode.Partial}
                         proOptions={{ hideAttribution: true }}
                         className="bg-zinc-950"
                     >
@@ -287,6 +378,13 @@ function EditorInner({ catalog }: Props) {
                     onClose={() => setSelectedNodeId(null)}
                 />
             </div>
+
+            {showPreview && (
+                <PreviewModal
+                    catalog={catalog}
+                    onClose={() => setShowPreview(false)}
+                />
+            )}
         </div>
     );
 }

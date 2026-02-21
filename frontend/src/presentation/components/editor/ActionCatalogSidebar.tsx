@@ -7,9 +7,10 @@ import { v4 as uuidv4 } from "uuid";
 
 interface Props {
     catalog: CatalogAction[];
+    onAddActionClick?: (action: CatalogAction) => void;
 }
 
-export function ActionCatalogSidebar({ catalog }: Props) {
+export function ActionCatalogSidebar({ catalog, onAddActionClick }: Props) {
     const [query, setQuery] = useState("");
 
     const grouped = useMemo(() => {
@@ -60,7 +61,7 @@ export function ActionCatalogSidebar({ catalog }: Props) {
             <div className="flex-1 overflow-y-auto px-2 pb-4">
                 {Object.entries(grouped).map(([category, actions]) => (
                     <div key={category} className="mb-3">
-                        <p className="mb-1 px-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-600">
+                        <p className="mb-1 px-1 text-[10px] font-semibold tracking-wider text-zinc-600">
                             {category}
                         </p>
                         {actions.map((action) => {
@@ -71,6 +72,7 @@ export function ActionCatalogSidebar({ catalog }: Props) {
                                     key={action.id}
                                     draggable
                                     onDragStart={(e) => handleDragStart(e, action)}
+                                    onClick={() => onAddActionClick?.(action)}
                                     className="group flex cursor-grab items-center gap-2.5 rounded-lg px-2 py-2 transition-colors hover:bg-zinc-800/70 active:cursor-grabbing"
                                 >
                                     <span

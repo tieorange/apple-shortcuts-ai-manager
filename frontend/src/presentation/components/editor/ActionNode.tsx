@@ -11,6 +11,7 @@ export interface ActionNodeData extends Record<string, unknown> {
     category: string;
     parameters: Record<string, unknown>;
     catalogAction?: CatalogAction;
+    isTargetConnected?: boolean;
 }
 
 export const ActionNode = memo(({ data, selected }: NodeProps) => {
@@ -43,7 +44,7 @@ export const ActionNode = memo(({ data, selected }: NodeProps) => {
             )}
         >
             {/* Warning indicator */}
-            {missingParams.length > 0 && (
+            {missingParams.length > 0 && !nodeData.isTargetConnected && (
                 <div
                     className="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-yellow-500 shadow-sm"
                     title={`Missing required parameters: ${missingParams.map((p) => p.label).join(", ")}`}

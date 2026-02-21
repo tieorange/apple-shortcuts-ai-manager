@@ -38,6 +38,7 @@ export class ApiClient implements AIServicePort, ExportServicePort {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(workflow),
+            signal: AbortSignal.timeout(15000),
         });
 
         if (!res.ok && res.status !== 206) {

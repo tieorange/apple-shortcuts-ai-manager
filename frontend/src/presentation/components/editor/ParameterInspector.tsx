@@ -48,7 +48,7 @@ export function ParameterInspector({ selectedAction, catalogActions, onClose }: 
                         {catalogAction?.name ?? selectedAction.actionIdentifier}
                     </p>
                     <p className="font-mono text-[10px] text-zinc-500">
-                        {selectedAction.actionIdentifier}
+                        {catalogAction?.category ?? "Unknown"}
                     </p>
                 </div>
                 <button
@@ -110,7 +110,7 @@ function ParameterField({ param, value, upstreamActions, catalogActions, onChang
 
     return (
         <div className="space-y-1">
-            <label className="flex items-center gap-1 text-[11px] font-medium text-zinc-400">
+            <label htmlFor={`param-${param.key}`} className="flex items-center gap-1 text-[11px] font-medium text-zinc-400">
                 {param.label}
                 {param.required && <span className="text-brand-400">*</span>}
             </label>
@@ -118,6 +118,7 @@ function ParameterField({ param, value, upstreamActions, catalogActions, onChang
             {param.type === "magicVariable" ? (
                 <div className="space-y-1.5">
                     <select
+                        id={`param-${param.key}`}
                         value={magicValue ? magicValue.OutputUUID : (typeof value === "string" ? value : "")}
                         onChange={(e) => {
                             const selectedId = e.target.value;
@@ -151,6 +152,7 @@ function ParameterField({ param, value, upstreamActions, catalogActions, onChang
 
                     {!magicValue && (
                         <input
+                            id={`param-${param.key}-input`}
                             type="text"
                             value={typeof value === "string" ? value : ""}
                             onChange={(e) => onChange(e.target.value)}
@@ -171,6 +173,7 @@ function ParameterField({ param, value, upstreamActions, catalogActions, onChang
                 </div>
             ) : param.type === "boolean" ? (
                 <button
+                    id={`param-${param.key}`}
                     type="button"
                     onClick={() => onChange(!value)}
                     className={cn(
@@ -189,6 +192,7 @@ function ParameterField({ param, value, upstreamActions, catalogActions, onChang
                 </button>
             ) : param.type === "enum" && param.options ? (
                 <select
+                    id={`param-${param.key}`}
                     value={typeof value === "string" ? value : (param.defaultValue as string) ?? ""}
                     onChange={(e) => onChange(e.target.value)}
                     className={cn(inputBase, "cursor-pointer")}
@@ -201,6 +205,7 @@ function ParameterField({ param, value, upstreamActions, catalogActions, onChang
                 </select>
             ) : param.type === "number" ? (
                 <input
+                    id={`param-${param.key}`}
                     type="number"
                     value={typeof value === "number" ? value : ""}
                     onChange={(e) => onChange(Number(e.target.value))}
@@ -209,6 +214,7 @@ function ParameterField({ param, value, upstreamActions, catalogActions, onChang
                 />
             ) : (
                 <textarea
+                    id={`param-${param.key}`}
                     value={typeof value === "string" ? value : ""}
                     onChange={(e) => onChange(e.target.value)}
                     placeholder={String(param.defaultValue ?? "")}

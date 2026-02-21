@@ -4,24 +4,40 @@ import {
     Loader2,
     RefreshCw,
     AlertTriangle,
+    CheckCircle2,
     Undo2,
     Redo2,
 } from "lucide-react";
 import { useWorkflowStore } from "@/presentation/store/workflowStore";
 import { cn } from "@/presentation/utils/cn";
 
-export function EditorHeader() {
-    const { workflow, isExporting, exportWarning, error, updateWorkflowName, exportShortcut, reset } =
+interface Props {
+    onAutoLayout: () => void;
+    onTogglePreview: () => void;
+}
+
+export function EditorHeader({ onAutoLayout, onTogglePreview }: Props) {
+    const { workflow, isExporting, exportWarning, error, updateWorkflowName, exportShortcut, clearWorkspace } =
         useWorkflowStore();
     const inputRef = useRef<HTMLInputElement>(null);
     const [showWarning, setShowWarning] = useState(false);
+    const [showSuccess, setShowSuccess] = useState(false);
 
     if (!workflow) return null;
 
     const handleExport = async () => {
+        setShowSuccess(false);
+        setShowWarning(false);
         await exportShortcut();
-        setShowWarning(true);
-        setTimeout(() => setShowWarning(false), 6000);
+
+        const state = useWorkflowStore.getState();
+        if (state.exportWarning || state.error) {
+            setShowWarning(true);
+            setTimeout(() => setShowWarning(false), 6000);
+        } else {
+            setShowSuccess(true);
+            setTimeout(() => setShowSuccess(false), 3000);
+        }
     };
 
     return (
@@ -44,10 +60,19 @@ export function EditorHeader() {
 
             {/* Status / warnings */}
             {(exportWarning || error) && showWarning && (
-                <div className="flex items-center gap-1.5 rounded-md border border-yellow-800/50 bg-yellow-900/20 px-3 py-1">
+                <div className="flex items-center gap-1.5 rounded-md border border-yellow-800/50 bg-yellow-900/20 px-3 py-1 animate-in fade-in slide-in-from-top-2">
                     <AlertTriangle size={12} className="shrink-0 text-yellow-400" />
                     <span className="max-w-xs truncate text-[11px] text-yellow-300">
                         {exportWarning ?? error}
+                    </span>
+                </div>
+            )}
+
+            {showSuccess && (
+                <div className="flex items-center gap-1.5 rounded-md border border-green-800/50 bg-green-900/20 px-3 py-1 animate-in fade-in slide-in-from-top-2">
+                    <CheckCircle2 size={12} className="shrink-0 text-green-400" />
+                    <span className="text-[11px] font-medium text-green-300">
+                        Export Successful
                     </span>
                 </div>
             )}
@@ -74,12 +99,32 @@ export function EditorHeader() {
                 </div>
 
                 <button
-                    onClick={reset}
+                    onClick={() => {
+                        if (window.confirm("Are you sure you want to clear this shortcut? All progress will be lost.")) {
+                            clearWorkspace();
+                        }
+                    }}
                     title="Start over"
                     className="flex items-center gap-1.5 rounded-lg border border-zinc-700 px-3 py-1.5 text-[12px] text-zinc-400 transition-colors hover:border-zinc-600 hover:text-zinc-200"
                 >
                     <RefreshCw size={12} />
                     Reset
+                </button>
+
+                <button
+                    onClick={onAutoLayout}
+                    title="Clean up layout"
+                    className="flex items-center gap-1.5 rounded-lg border border-zinc-700 px-3 py-1.5 text-[12px] text-zinc-400 transition-colors hover:border-zinc-600 hover:text-zinc-200"
+                >
+                    Auto Layout
+                </button>
+
+                <button
+                    onClick={onTogglePreview}
+                    title="Preview Output"
+                    className="flex items-center gap-1.5 rounded-lg border border-zinc-700 px-3 py-1.5 text-[12px] text-zinc-400 transition-colors hover:border-zinc-600 hover:text-zinc-200"
+                >
+                    Preview
                 </button>
 
                 <button
