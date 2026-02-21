@@ -36,7 +36,7 @@ interface Props {
 }
 
 function EditorInner({ catalog }: Props) {
-    const { workflow, addAction, removeAction, reorderActions } = useWorkflowStore();
+    const { workflow, addAction, removeAction } = useWorkflowStore();
     const { screenToFlowPosition } = useReactFlow();
 
     const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
@@ -44,7 +44,7 @@ function EditorInner({ catalog }: Props) {
     // ---------------------------------------------------------------------------
     // Convert workflow actions → React Flow nodes
     // ---------------------------------------------------------------------------
-    const initialNodes = useMemo<Node[]>(() => {
+    const initialNodes = useMemo<Node<ActionNodeData>[]>(() => {
         if (!workflow) return [];
         return workflow.actions.map((action, i) => {
             const catalogAction = catalog.find(
@@ -63,7 +63,7 @@ function EditorInner({ catalog }: Props) {
                 position: { x: 320, y: i * (NODE_HEIGHT + NODE_GAP) + 20 },
                 data: nodeData,
                 deletable: true,
-            };
+            } satisfies Node<ActionNodeData>;
         });
     }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -89,12 +89,13 @@ function EditorInner({ catalog }: Props) {
             prevNodes.map((node) => {
                 const action = workflow.actions.find((a) => a.id === node.id);
                 if (!action) return node;
+                const prevData = node.data as unknown as ActionNodeData;
                 return {
                     ...node,
                     data: {
-                        ...(node.data as ActionNodeData),
+                        ...prevData,
                         parameters: action.parameters,
-                    },
+                    } satisfies ActionNodeData,
                 };
             })
         );
@@ -163,7 +164,7 @@ function EditorInner({ catalog }: Props) {
                     position,
                     data: nodeData,
                     deletable: true,
-                },
+                } satisfies Node<ActionNodeData>,
             ]);
         },
         [screenToFlowPosition, addAction, setNodes]
@@ -173,7 +174,7 @@ function EditorInner({ catalog }: Props) {
     // Node deletion
     // ---------------------------------------------------------------------------
     const onNodesDelete = useCallback(
-        (deleted: Node[]) => {
+        (deleted: Node<ActionNodeData>[]) => {
             deleted.forEach((node) => removeAction(node.id));
         },
         [removeAction]

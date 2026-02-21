@@ -135,6 +135,45 @@ MagicVariable format:
   "WFSerializationType": "WFTextTokenAttachment"
 }`;
 
+function levenshteinDistance(s1: string, s2: string): number {
+    if (s1.length < s2.length) return levenshteinDistance(s2, s1);
+    if (s2.length === 0) return s1.length;
+    let previousRow = Array.from({ length: s2.length + 1 }, (_, i) => i);
+    for (let i = 0; i < s1.length; i++) {
+        let currentRow = [i + 1];
+        for (let j = 0; j < s2.length; j++) {
+            let insertions = previousRow[j + 1] + 1;
+            let deletions = currentRow[j] + 1;
+            let substitutions = previousRow[j] + (s1[i] === s2[j] ? 0 : 1);
+            currentRow.push(Math.min(insertions, deletions, substitutions));
+        }
+        previousRow = currentRow;
+    }
+    return previousRow[previousRow.length - 1];
+}
+
+function fuzzyMatchActionIdentifier(
+    rawIdentifier: string,
+    validIdentifiers: Set<string>,
+    maxDistance: number = 3
+): string | null {
+    if (validIdentifiers.has(rawIdentifier)) return rawIdentifier;
+
+    // Find closest match
+    let bestMatch: string | null = null;
+    let minDistance = Infinity;
+
+    for (const valid of validIdentifiers) {
+        const dist = levenshteinDistance(rawIdentifier, valid);
+        if (dist < minDistance) {
+            minDistance = dist;
+            bestMatch = valid;
+        }
+    }
+
+    return minDistance <= maxDistance ? bestMatch : null;
+}
+
 // ---------------------------------------------------------------------------
 // AIClient — provider-agnostic, implements AIPort
 // ---------------------------------------------------------------------------
@@ -184,7 +223,7 @@ export class AIClient implements AIPort {
         previousError?: string
     ): Promise<GenerateResult> {
         const userContent = previousError
-            ? `${prompt}\n\n<previous_error>Your last response was not valid JSON: ${previousError}. Please correct it and output ONLY valid JSON, no markdown.</previous_error>`
+            ? `${prompt}\n\n<previous_error>Your last response was not valid JSON matching the schema. Error:\n${previousError}\n\nPlease correct it and output ONLY valid JSON, no markdown.</previous_error>`
             : prompt;
 
         let rawText: string;
@@ -207,10 +246,17 @@ export class AIClient implements AIPort {
         }
 
         // Strip any accidental markdown code fences
-        const jsonText = rawText
-            .replace(/^```(?:json)?\n?/m, "")
-            .replace(/\n?```$/m, "")
+        let jsonText = rawText
+            .replace(/^```(?:json)?\n?/gm, "")
+            .replace(/\n?```$/gm, "")
             .trim();
+
+        // One more fallback: if Claude dumped some text before the `{`
+        const firstBrace = jsonText.indexOf("{");
+        const lastBrace = jsonText.lastIndexOf("}");
+        if (firstBrace >= 0 && lastBrace > firstBrace) {
+            jsonText = jsonText.slice(firstBrace, lastBrace + 1);
+        }
 
         let parsed: unknown;
         try {
@@ -221,7 +267,7 @@ export class AIClient implements AIPort {
                     prompt,
                     systemPrompt,
                     catalogIdentifiers,
-                    String(parseErr)
+                    `JSON parsing failed: ${String(parseErr)}`
                 );
             }
             throw new Error(
@@ -229,14 +275,30 @@ export class AIClient implements AIPort {
             );
         }
 
+        // --- Fuzzy Match Pre-Pass ---
+        // Before strict Zod validation, silently auto-correct minor identifier typos
+        // e.g. "is.workflow.actions.get_text" -> "is.workflow.actions.gettext"
+        if (parsed && typeof parsed === "object" && "actions" in parsed && Array.isArray(parsed.actions)) {
+            parsed.actions.forEach((a: any) => {
+                if (a && typeof a.actionIdentifier === "string") {
+                    const matched = fuzzyMatchActionIdentifier(a.actionIdentifier, catalogIdentifiers);
+                    if (matched && matched !== a.actionIdentifier) {
+                        a.actionIdentifier = matched;
+                    }
+                }
+            });
+        }
+
         const validated = WorkflowSchema.safeParse(parsed);
         if (!validated.success) {
             if (!previousError) {
+                // Flatten and stringify Zod errors for the AI to understand what it did wrong
+                const errors = validated.error.errors.map(e => `[Path: ${e.path.join(".")}] ${e.message}`).join("\n");
                 return this.attemptGenerate(
                     prompt,
                     systemPrompt,
                     catalogIdentifiers,
-                    `Zod validation failed: ${validated.error.message}`
+                    `Zod schema validation failed with these errors:\n${errors}`
                 );
             }
             throw new Error(

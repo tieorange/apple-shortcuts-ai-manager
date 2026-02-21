@@ -10,7 +10,6 @@ import {
     AlignLeft,
     Cpu,
     Share2,
-    Play,
     Copy,
     MessageSquare,
     Clock,
@@ -26,7 +25,6 @@ import {
     RefreshCw,
     List,
     Link,
-    LayoutList,
 } from "lucide-react";
 
 // Maps Apple Shortcuts action identifiers → Lucide icon component

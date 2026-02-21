@@ -4,7 +4,6 @@ import {
     Loader2,
     RefreshCw,
     AlertTriangle,
-    CheckCircle,
 } from "lucide-react";
 import { useWorkflowStore } from "@/presentation/store/workflowStore";
 import { cn } from "@/presentation/utils/cn";

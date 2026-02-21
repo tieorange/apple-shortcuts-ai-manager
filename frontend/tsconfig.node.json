@@ -5,12 +5,12 @@
             "ES2022"
         ],
         "module": "ESNext",
+        "skipLibCheck": true,
         "moduleResolution": "bundler",
         "allowImportingTsExtensions": true,
         "isolatedModules": true,
         "moduleDetection": "force",
         "composite": true,
-        "noEmit": true,
         "strict": true,
         "noUnusedLocals": true,
         "noUnusedParameters": true,

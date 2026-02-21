@@ -1,10 +1,10 @@
-import { memo, useCallback } from "react";
+import { memo } from "react";
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import type { CatalogAction } from "@/domain/types";
 import { getActionIcon, getCategoryColor } from "@/presentation/utils/actionIcons";
 import { cn } from "@/presentation/utils/cn";
 
-export interface ActionNodeData {
+export interface ActionNodeData extends Record<string, unknown> {
     actionIdentifier: string;
     actionName: string;
     category: string;
@@ -13,7 +13,7 @@ export interface ActionNodeData {
 }
 
 export const ActionNode = memo(({ data, selected }: NodeProps) => {
-    const nodeData = data as ActionNodeData;
+    const nodeData = data as unknown as ActionNodeData;
     const Icon = getActionIcon(nodeData.actionIdentifier);
     const colorClass = getCategoryColor(nodeData.category);
 
