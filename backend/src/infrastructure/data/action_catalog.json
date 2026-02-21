@@ -1,0 +1,780 @@
+[
+    {
+        "id": "text-get-text",
+        "name": "Text",
+        "identifier": "is.workflow.actions.gettext",
+        "category": "Text",
+        "parameters": [
+            {
+                "key": "WFTextActionText",
+                "label": "Text",
+                "type": "text",
+                "required": true
+            }
+        ]
+    },
+    {
+        "id": "text-replace-text",
+        "name": "Replace Text",
+        "identifier": "is.workflow.actions.text.replace",
+        "category": "Text",
+        "parameters": [
+            {
+                "key": "WFReplaceTextInput",
+                "label": "Input",
+                "type": "magicVariable",
+                "required": true
+            },
+            {
+                "key": "WFReplaceTextPattern",
+                "label": "Find",
+                "type": "text",
+                "required": true
+            },
+            {
+                "key": "WFReplaceTextReplacementText",
+                "label": "Replace With",
+                "type": "text",
+                "required": true
+            },
+            {
+                "key": "WFReplaceTextCaseSensitive",
+                "label": "Case Sensitive",
+                "type": "boolean",
+                "defaultValue": false,
+                "required": false
+            }
+        ]
+    },
+    {
+        "id": "text-match-text",
+        "name": "Match Text",
+        "identifier": "is.workflow.actions.text.match",
+        "category": "Text",
+        "parameters": [
+            {
+                "key": "WFMatchTextInput",
+                "label": "Input",
+                "type": "magicVariable",
+                "required": true
+            },
+            {
+                "key": "WFMatchTextPattern",
+                "label": "Pattern (regex)",
+                "type": "text",
+                "required": true
+            }
+        ]
+    },
+    {
+        "id": "text-split-text",
+        "name": "Split Text",
+        "identifier": "is.workflow.actions.text.split",
+        "category": "Text",
+        "parameters": [
+            {
+                "key": "WFInput",
+                "label": "Input",
+                "type": "magicVariable",
+                "required": true
+            },
+            {
+                "key": "WFTextSeparator",
+                "label": "Separator",
+                "type": "enum",
+                "options": [
+                    "New Lines",
+                    "Spaces",
+                    "Custom"
+                ],
+                "defaultValue": "New Lines",
+                "required": true
+            },
+            {
+                "key": "WFTextCustomSeparator",
+                "label": "Custom Separator",
+                "type": "text",
+                "required": false
+            }
+        ]
+    },
+    {
+        "id": "math-calculate",
+        "name": "Calculate",
+        "identifier": "is.workflow.actions.math",
+        "category": "Math",
+        "parameters": [
+            {
+                "key": "WFInput",
+                "label": "Input",
+                "type": "number",
+                "required": true
+            },
+            {
+                "key": "WFMathOperation",
+                "label": "Operation",
+                "type": "enum",
+                "options": [
+                    "+",
+                    "-",
+                    "×",
+                    "÷",
+                    "…"
+                ],
+                "defaultValue": "+",
+                "required": true
+            },
+            {
+                "key": "WFMathOperand",
+                "label": "Operand",
+                "type": "number",
+                "required": true
+            }
+        ]
+    },
+    {
+        "id": "math-round-number",
+        "name": "Round Number",
+        "identifier": "is.workflow.actions.round",
+        "category": "Math",
+        "parameters": [
+            {
+                "key": "WFInput",
+                "label": "Number",
+                "type": "magicVariable",
+                "required": true
+            },
+            {
+                "key": "WFRoundType",
+                "label": "Round Type",
+                "type": "enum",
+                "options": [
+                    "Normal",
+                    "Always Round Up",
+                    "Always Round Down"
+                ],
+                "defaultValue": "Normal",
+                "required": true
+            },
+            {
+                "key": "WFRoundTo",
+                "label": "Round to Nearest",
+                "type": "number",
+                "defaultValue": 1,
+                "required": false
+            }
+        ]
+    },
+    {
+        "id": "web-get-url",
+        "name": "Get Contents of URL",
+        "identifier": "is.workflow.actions.downloadurl",
+        "category": "Web",
+        "parameters": [
+            {
+                "key": "WFURL",
+                "label": "URL",
+                "type": "text",
+                "required": true
+            },
+            {
+                "key": "WFHTTPMethod",
+                "label": "Method",
+                "type": "enum",
+                "options": [
+                    "GET",
+                    "POST",
+                    "PUT",
+                    "PATCH",
+                    "DELETE"
+                ],
+                "defaultValue": "GET",
+                "required": true
+            },
+            {
+                "key": "WFHTTPBody",
+                "label": "Request Body",
+                "type": "text",
+                "required": false
+            }
+        ]
+    },
+    {
+        "id": "web-open-url",
+        "name": "Open URL",
+        "identifier": "is.workflow.actions.openurl",
+        "category": "Web",
+        "parameters": [
+            {
+                "key": "WFInput",
+                "label": "URL",
+                "type": "text",
+                "required": true
+            }
+        ]
+    },
+    {
+        "id": "web-show-page",
+        "name": "Show Web Page",
+        "identifier": "is.workflow.actions.showwebpage",
+        "category": "Web",
+        "parameters": [
+            {
+                "key": "WFURL",
+                "label": "URL",
+                "type": "text",
+                "required": true
+            }
+        ]
+    },
+    {
+        "id": "notify-show-notification",
+        "name": "Show Notification",
+        "identifier": "is.workflow.actions.notification",
+        "category": "Notifications",
+        "parameters": [
+            {
+                "key": "WFNotificationActionTitle",
+                "label": "Title",
+                "type": "text",
+                "required": true
+            },
+            {
+                "key": "WFNotificationActionBody",
+                "label": "Body",
+                "type": "text",
+                "required": false
+            },
+            {
+                "key": "WFNotificationActionSound",
+                "label": "Play Sound",
+                "type": "boolean",
+                "defaultValue": true,
+                "required": false
+            }
+        ]
+    },
+    {
+        "id": "notify-show-alert",
+        "name": "Show Alert",
+        "identifier": "is.workflow.actions.alert",
+        "category": "Notifications",
+        "parameters": [
+            {
+                "key": "WFAlertActionTitle",
+                "label": "Title",
+                "type": "text",
+                "required": true
+            },
+            {
+                "key": "WFAlertActionMessage",
+                "label": "Message",
+                "type": "text",
+                "required": false
+            },
+            {
+                "key": "WFAlertActionShowCancelButton",
+                "label": "Show Cancel Button",
+                "type": "boolean",
+                "defaultValue": false,
+                "required": false
+            }
+        ]
+    },
+    {
+        "id": "notify-ask-input",
+        "name": "Ask for Input",
+        "identifier": "is.workflow.actions.ask",
+        "category": "Notifications",
+        "parameters": [
+            {
+                "key": "WFAskActionPrompt",
+                "label": "Prompt",
+                "type": "text",
+                "required": true
+            },
+            {
+                "key": "WFInputType",
+                "label": "Input Type",
+                "type": "enum",
+                "options": [
+                    "Text",
+                    "Number",
+                    "URL",
+                    "Date",
+                    "Time",
+                    "Date and Time"
+                ],
+                "defaultValue": "Text",
+                "required": true
+            },
+            {
+                "key": "WFAskActionDefaultAnswer",
+                "label": "Default Answer",
+                "type": "text",
+                "required": false
+            }
+        ]
+    },
+    {
+        "id": "files-get-file",
+        "name": "Get File",
+        "identifier": "is.workflow.actions.documentpicker.open",
+        "category": "Files",
+        "parameters": [
+            {
+                "key": "WFGetFilePath",
+                "label": "File Path",
+                "type": "text",
+                "required": false
+            },
+            {
+                "key": "WFFileErrorIfNotFound",
+                "label": "Error If Not Found",
+                "type": "boolean",
+                "defaultValue": true,
+                "required": false
+            }
+        ]
+    },
+    {
+        "id": "files-save-file",
+        "name": "Save File",
+        "identifier": "is.workflow.actions.documentpicker.save",
+        "category": "Files",
+        "parameters": [
+            {
+                "key": "WFInput",
+                "label": "File to Save",
+                "type": "magicVariable",
+                "required": true
+            },
+            {
+                "key": "WFSaveFileDestination",
+                "label": "Destination Path",
+                "type": "text",
+                "required": false
+            },
+            {
+                "key": "WFSaveFileOverwrite",
+                "label": "Overwrite If Exists",
+                "type": "boolean",
+                "defaultValue": false,
+                "required": false
+            }
+        ]
+    },
+    {
+        "id": "datetime-date",
+        "name": "Date",
+        "identifier": "is.workflow.actions.date",
+        "category": "Date/Time",
+        "parameters": [
+            {
+                "key": "WFDateActionMode",
+                "label": "Date",
+                "type": "enum",
+                "options": [
+                    "Current Date",
+                    "Specified Date"
+                ],
+                "defaultValue": "Current Date",
+                "required": true
+            }
+        ]
+    },
+    {
+        "id": "datetime-format-date",
+        "name": "Format Date",
+        "identifier": "is.workflow.actions.date.format",
+        "category": "Date/Time",
+        "parameters": [
+            {
+                "key": "WFInput",
+                "label": "Date",
+                "type": "magicVariable",
+                "required": true
+            },
+            {
+                "key": "WFDateFormatStyle",
+                "label": "Date Format",
+                "type": "enum",
+                "options": [
+                    "Short",
+                    "Medium",
+                    "Long",
+                    "Full",
+                    "RFC 2822",
+                    "ISO 8601",
+                    "Custom"
+                ],
+                "defaultValue": "Medium",
+                "required": true
+            },
+            {
+                "key": "WFDateFormat",
+                "label": "Custom Format",
+                "type": "text",
+                "required": false
+            }
+        ]
+    },
+    {
+        "id": "datetime-adjust-date",
+        "name": "Adjust Date",
+        "identifier": "is.workflow.actions.adjustdate",
+        "category": "Date/Time",
+        "parameters": [
+            {
+                "key": "WFDate",
+                "label": "Date",
+                "type": "magicVariable",
+                "required": true
+            },
+            {
+                "key": "WFAdjustOperation",
+                "label": "Operation",
+                "type": "enum",
+                "options": [
+                    "Add",
+                    "Subtract"
+                ],
+                "defaultValue": "Add",
+                "required": true
+            },
+            {
+                "key": "WFDuration",
+                "label": "Duration",
+                "type": "number",
+                "defaultValue": 1,
+                "required": true
+            },
+            {
+                "key": "WFTimeUnit",
+                "label": "Unit",
+                "type": "enum",
+                "options": [
+                    "Seconds",
+                    "Minutes",
+                    "Hours",
+                    "Days",
+                    "Weeks",
+                    "Months",
+                    "Years"
+                ],
+                "defaultValue": "Days",
+                "required": true
+            }
+        ]
+    },
+    {
+        "id": "scripting-if",
+        "name": "If",
+        "identifier": "is.workflow.actions.conditional",
+        "category": "Scripting",
+        "parameters": [
+            {
+                "key": "WFInput",
+                "label": "Input",
+                "type": "magicVariable",
+                "required": true
+            },
+            {
+                "key": "WFCondition",
+                "label": "Condition",
+                "type": "enum",
+                "options": [
+                    "Equals",
+                    "Does Not Equal",
+                    "Contains",
+                    "Does Not Contain",
+                    "Begins With",
+                    "Ends With",
+                    "Is Greater Than",
+                    "Is Less Than",
+                    "Has Any Value",
+                    "Does Not Have Any Value"
+                ],
+                "defaultValue": "Equals",
+                "required": true
+            },
+            {
+                "key": "WFConditionalActionString",
+                "label": "Value",
+                "type": "text",
+                "required": false
+            },
+            {
+                "key": "WFControlFlowMode",
+                "label": "Control Flow Mode",
+                "type": "number",
+                "defaultValue": 0,
+                "required": true
+            },
+            {
+                "key": "GroupingIdentifier",
+                "label": "Grouping ID",
+                "type": "text",
+                "required": true
+            }
+        ]
+    },
+    {
+        "id": "scripting-repeat",
+        "name": "Repeat",
+        "identifier": "is.workflow.actions.repeat.count",
+        "category": "Scripting",
+        "parameters": [
+            {
+                "key": "WFRepeatCount",
+                "label": "Count",
+                "type": "number",
+                "defaultValue": 3,
+                "required": true
+            },
+            {
+                "key": "WFControlFlowMode",
+                "label": "Control Flow Mode",
+                "type": "number",
+                "defaultValue": 0,
+                "required": true
+            },
+            {
+                "key": "GroupingIdentifier",
+                "label": "Grouping ID",
+                "type": "text",
+                "required": true
+            }
+        ]
+    },
+    {
+        "id": "scripting-repeat-each",
+        "name": "Repeat with Each",
+        "identifier": "is.workflow.actions.repeat.each",
+        "category": "Scripting",
+        "parameters": [
+            {
+                "key": "WFInput",
+                "label": "Items",
+                "type": "magicVariable",
+                "required": true
+            },
+            {
+                "key": "WFControlFlowMode",
+                "label": "Control Flow Mode",
+                "type": "number",
+                "defaultValue": 0,
+                "required": true
+            },
+            {
+                "key": "GroupingIdentifier",
+                "label": "Grouping ID",
+                "type": "text",
+                "required": true
+            }
+        ]
+    },
+    {
+        "id": "scripting-set-variable",
+        "name": "Set Variable",
+        "identifier": "is.workflow.actions.setvariable",
+        "category": "Scripting",
+        "parameters": [
+            {
+                "key": "WFInput",
+                "label": "Value",
+                "type": "magicVariable",
+                "required": true
+            },
+            {
+                "key": "WFVariableName",
+                "label": "Variable Name",
+                "type": "text",
+                "required": true
+            }
+        ]
+    },
+    {
+        "id": "scripting-get-variable",
+        "name": "Get Variable",
+        "identifier": "is.workflow.actions.getvariable",
+        "category": "Scripting",
+        "parameters": [
+            {
+                "key": "WFVariableName",
+                "label": "Variable Name",
+                "type": "text",
+                "required": true
+            }
+        ]
+    },
+    {
+        "id": "scripting-nothing",
+        "name": "Nothing",
+        "identifier": "is.workflow.actions.nothing",
+        "category": "Scripting",
+        "parameters": []
+    },
+    {
+        "id": "control-wait",
+        "name": "Wait",
+        "identifier": "is.workflow.actions.delay",
+        "category": "Control Flow",
+        "parameters": [
+            {
+                "key": "WFDelayTime",
+                "label": "Duration (seconds)",
+                "type": "number",
+                "defaultValue": 1,
+                "required": true
+            }
+        ]
+    },
+    {
+        "id": "control-stop",
+        "name": "Stop Shortcut",
+        "identifier": "is.workflow.actions.exit",
+        "category": "Control Flow",
+        "parameters": []
+    },
+    {
+        "id": "control-choose-menu",
+        "name": "Choose from Menu",
+        "identifier": "is.workflow.actions.choosefrommenu",
+        "category": "Control Flow",
+        "parameters": [
+            {
+                "key": "WFMenuPrompt",
+                "label": "Prompt",
+                "type": "text",
+                "required": false
+            },
+            {
+                "key": "WFMenuItems",
+                "label": "Menu Items",
+                "type": "text",
+                "required": true
+            },
+            {
+                "key": "WFControlFlowMode",
+                "label": "Control Flow Mode",
+                "type": "number",
+                "defaultValue": 0,
+                "required": true
+            },
+            {
+                "key": "GroupingIdentifier",
+                "label": "Grouping ID",
+                "type": "text",
+                "required": true
+            }
+        ]
+    },
+    {
+        "id": "device-set-brightness",
+        "name": "Set Brightness",
+        "identifier": "is.workflow.actions.setbrightness",
+        "category": "Device",
+        "parameters": [
+            {
+                "key": "WFBrightness",
+                "label": "Brightness (0–1)",
+                "type": "number",
+                "defaultValue": 0.5,
+                "required": true
+            }
+        ]
+    },
+    {
+        "id": "device-set-volume",
+        "name": "Set Volume",
+        "identifier": "is.workflow.actions.setvolume",
+        "category": "Device",
+        "parameters": [
+            {
+                "key": "WFVolume",
+                "label": "Volume (0–1)",
+                "type": "number",
+                "defaultValue": 0.5,
+                "required": true
+            }
+        ]
+    },
+    {
+        "id": "device-get-battery",
+        "name": "Get Battery Level",
+        "identifier": "is.workflow.actions.getbatterylevel",
+        "category": "Device",
+        "parameters": []
+    },
+    {
+        "id": "sharing-copy-clipboard",
+        "name": "Copy to Clipboard",
+        "identifier": "is.workflow.actions.setclipboard",
+        "category": "Sharing",
+        "parameters": [
+            {
+                "key": "WFInput",
+                "label": "Content",
+                "type": "magicVariable",
+                "required": true
+            },
+            {
+                "key": "WFLocalOnly",
+                "label": "Local Only",
+                "type": "boolean",
+                "defaultValue": false,
+                "required": false
+            }
+        ]
+    },
+    {
+        "id": "sharing-share",
+        "name": "Share",
+        "identifier": "is.workflow.actions.share",
+        "category": "Sharing",
+        "parameters": [
+            {
+                "key": "WFInput",
+                "label": "Input to Share",
+                "type": "magicVariable",
+                "required": true
+            }
+        ]
+    },
+    {
+        "id": "sharing-send-message",
+        "name": "Send Message",
+        "identifier": "is.workflow.actions.sendmessage",
+        "category": "Sharing",
+        "parameters": [
+            {
+                "key": "WFSendMessageContent",
+                "label": "Message",
+                "type": "text",
+                "required": true
+            },
+            {
+                "key": "WFSendMessageRecipients",
+                "label": "Recipients",
+                "type": "text",
+                "required": true
+            }
+        ]
+    },
+    {
+        "id": "device-timer",
+        "name": "Start Timer",
+        "identifier": "is.workflow.actions.timer",
+        "category": "Device",
+        "parameters": [
+            {
+                "key": "WFTimerDuration",
+                "label": "Duration (seconds)",
+                "type": "number",
+                "defaultValue": 300,
+                "required": true
+            }
+        ]
+    }
+]
