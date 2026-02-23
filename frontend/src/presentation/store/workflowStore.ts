@@ -3,9 +3,10 @@ import { persist } from "zustand/middleware";
 import { temporal } from "zundo";
 import type { Workflow, Action, ParameterValue } from "../../domain/types";
 import { apiClient } from "../../infrastructure/apiClient";
+import { browserDownloader } from "../../infrastructure/browserDownloader";
 import { WorkflowService } from "../../application/workflowService";
 
-const service = new WorkflowService(apiClient, apiClient);
+const service = new WorkflowService(apiClient, apiClient, browserDownloader);
 
 interface WorkflowStore {
     // State
@@ -132,21 +133,11 @@ export const useWorkflowStore = create<WorkflowStore>()(
 
                     set({ isExporting: true, exportWarning: null, error: null });
                     try {
-                        const result = await service.export(workflow);
+                        const result = await service.exportAndDownload(workflow);
 
                         if (result.warning) {
                             set({ exportWarning: result.warning });
                         }
-
-                        // Trigger browser download
-                        const url = URL.createObjectURL(result.blob);
-                        const link = document.createElement("a");
-                        link.href = url;
-                        link.download = result.filename;
-                        document.body.appendChild(link);
-                        link.click();
-                        document.body.removeChild(link);
-                        URL.revokeObjectURL(url);
                     } catch (err) {
                         set({
                             error: err instanceof Error ? err.message : "Export failed.",

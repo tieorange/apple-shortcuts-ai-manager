@@ -1,9 +1,10 @@
 import { memo, useMemo } from "react";
 import { Handle, Position, type NodeProps } from "@xyflow/react";
-import type { CatalogAction } from "@/domain/types";
+import type { CatalogAction, CatalogParameter } from "@/domain/types";
 import { getActionIcon, getCategoryColor } from "@/presentation/utils/actionIcons";
 import { cn } from "@/presentation/utils/cn";
 import { AlertTriangle } from "lucide-react";
+import { getMissingRequiredParameters } from "@/domain/validation";
 
 export interface ActionNodeData extends Record<string, unknown> {
     actionIdentifier: string;
@@ -20,16 +21,10 @@ export const ActionNode = memo(({ data, selected }: NodeProps) => {
     const colorClass = getCategoryColor(nodeData.category);
 
     // Compute missing required parameters
-    const missingParams = useMemo(() => {
-        if (!nodeData.catalogAction) return [];
-        return nodeData.catalogAction.parameters.filter(
-            (p) =>
-                p.required &&
-                (nodeData.parameters[p.key] === undefined ||
-                    nodeData.parameters[p.key] === null ||
-                    nodeData.parameters[p.key] === "")
-        );
-    }, [nodeData.catalogAction, nodeData.parameters]);
+    const missingParams = useMemo(
+        () => getMissingRequiredParameters(nodeData.catalogAction, nodeData.parameters),
+        [nodeData.catalogAction, nodeData.parameters]
+    );
 
     // Show first 2 parameter previews (key: value)
     const paramEntries = Object.entries(nodeData.parameters ?? {}).slice(0, 2);
@@ -47,7 +42,7 @@ export const ActionNode = memo(({ data, selected }: NodeProps) => {
             {missingParams.length > 0 && !nodeData.isTargetConnected && (
                 <div
                     className="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-yellow-500 shadow-sm"
-                    title={`Missing required parameters: ${missingParams.map((p) => p.label).join(", ")}`}
+                    title={`Missing required parameters: ${missingParams.map((p: CatalogParameter) => p.label).join(", ")}`}
                 >
                     <AlertTriangle size={12} className="text-yellow-950" />
                 </div>

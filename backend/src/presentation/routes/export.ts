@@ -1,14 +1,8 @@
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
-import { ExportRequestSchema } from "../../domain/models.ts";
-import { ExportShortcutUseCase } from "../../application/useCases.ts";
-import { PlistGenerator } from "../../infrastructure/plistGenerator.ts";
-import { ShortcutSigner } from "../../infrastructure/shortcutSigner.ts";
-import { ValidationError, CompilationError } from "../../application/useCases.ts";
-
-const plistGenerator = new PlistGenerator();
-const signer = new ShortcutSigner();
-const exportUseCase = new ExportShortcutUseCase(plistGenerator, signer);
+import { ExportRequestSchema } from "../../domain/models.js";
+import { compositionRoot } from "../compositionRoot.js";
+import { ValidationError, CompilationError } from "../../domain/errors.js";
 
 export const exportRouter = new Hono();
 
@@ -25,11 +19,11 @@ exportRouter.post(
             );
         }
     }),
-    (c) => {
+    async (c) => {
         const workflow = c.req.valid("json");
 
         try {
-            const result = exportUseCase.execute(workflow);
+            const result = await compositionRoot.exportUseCase.execute(workflow);
 
             const headers: Record<string, string> = {
                 "Content-Type": "application/x-apple-shortcut",
@@ -46,14 +40,13 @@ exportRouter.post(
                 headers,
             });
         } catch (err) {
-            if (err instanceof ValidationError) {
-                return c.json({ error: err.message, details: err.details }, 422);
+            if (err instanceof ValidationError || err instanceof CompilationError) {
+                // CompilationError was previously 500, now 422.
+                // CompilationError did not have 'details' property, now it's accessed via (err as any).
+                return c.json({ error: err.message, details: (err as any).details }, 422);
             }
-            if (err instanceof CompilationError) {
-                return c.json({ error: err.message }, 500);
-            }
-            console.error("[export] Unexpected error:", err);
-            return c.json({ error: "An unexpected error occurred." }, 500);
+            console.error("Export failure:", err);
+            return c.json({ error: err instanceof Error ? err.message : String(err) }, 500);
         }
     }
 );

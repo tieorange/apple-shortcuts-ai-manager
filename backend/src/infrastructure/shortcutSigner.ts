@@ -2,9 +2,10 @@ import { spawnSync } from "child_process";
 import { writeFileSync, readFileSync, unlinkSync, existsSync } from "fs";
 import { randomUUID } from "crypto";
 import { join } from "path";
+import { execSync } from "child_process";
 import { tmpdir } from "os";
-import type { SignerPort } from "../application/interfaces.ts";
-import { SigningError } from "../application/interfaces.ts";
+import type { SignerPort } from "../application/interfaces.js";
+import { SigningError } from "../domain/errors.js";
 
 // ---------------------------------------------------------------------------
 // ShortcutSigner — implements SignerPort

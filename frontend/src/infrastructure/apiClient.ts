@@ -2,24 +2,34 @@ import type {
     Workflow,
     GenerateResponse,
     ExportResult,
+    CatalogAction,
 } from "../domain/types";
 import type {
     AIServicePort,
     ExportServicePort,
 } from "../application/workflowService";
+import { type HttpClient, httpClient } from "./httpClient";
 
 // ---------------------------------------------------------------------------
 // ApiClient — implements AIServicePort and ExportServicePort
 // All requests go through /api which Vite proxies to the backend.
 // ---------------------------------------------------------------------------
 
+const EXPORT_TIMEOUT_MS = 15000;
+
 export class ApiClient implements AIServicePort, ExportServicePort {
+    constructor(private readonly http: HttpClient) { }
+
+    async getCatalog(): Promise<CatalogAction[]> {
+        const res = await this.http.get("/api/catalog");
+        if (!res.ok) {
+            throw new ApiError(`Catalog fetch failed (HTTP ${res.status})`, res.status);
+        }
+        return res.json() as Promise<CatalogAction[]>;
+    }
+
     async generate(prompt: string): Promise<GenerateResponse> {
-        const res = await fetch("/api/generate", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ prompt }),
-        });
+        const res = await this.http.post("/api/generate", { prompt });
 
         if (!res.ok) {
             const body = await res.json().catch(() => ({}));
@@ -34,11 +44,8 @@ export class ApiClient implements AIServicePort, ExportServicePort {
     }
 
     async exportWorkflow(workflow: Workflow): Promise<ExportResult> {
-        const res = await fetch("/api/export", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(workflow),
-            signal: AbortSignal.timeout(15000),
+        const res = await this.http.post("/api/export", workflow, {
+            signal: AbortSignal.timeout(EXPORT_TIMEOUT_MS),
         });
 
         if (!res.ok && res.status !== 206) {
@@ -76,4 +83,4 @@ export class ApiError extends Error {
 }
 
 // Singleton instance
-export const apiClient = new ApiClient();
+export const apiClient = new ApiClient(httpClient);

@@ -4,8 +4,6 @@ import {
     Background,
     Controls,
     MiniMap,
-    useNodesState,
-    useEdgesState,
     addEdge,
     ReactFlowProvider,
     useReactFlow,
@@ -26,12 +24,9 @@ import { ParameterInspector } from "./ParameterInspector";
 import { EditorHeader } from "./EditorHeader";
 import { PreviewModal } from "./PreviewModal";
 import { v4 as uuidv4 } from "uuid";
-import dagre from "dagre";
+import { useEditorLayout } from "./useEditorLayout";
 
 const NODE_TYPES = { action: ActionNode };
-
-// Vertical spacing between auto-laid-out nodes
-const NODE_HEIGHT = 90;
 
 interface Props {
     catalog: CatalogAction[];
@@ -39,112 +34,25 @@ interface Props {
 
 function EditorInner({ catalog }: Props) {
     const { workflow, addAction, removeAction } = useWorkflowStore();
-    const { screenToFlowPosition, fitView } = useReactFlow();
+    const { screenToFlowPosition } = useReactFlow();
 
     const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
     const [showPreview, setShowPreview] = useState(false);
 
-    // ---------------------------------------------------------------------------
-    // Convert workflow actions → React Flow nodes & edges
-    // ---------------------------------------------------------------------------
-    const { initialNodes, initialEdges } = useMemo(() => {
-        if (!workflow) return { initialNodes: [], initialEdges: [] };
-
-        const nodes: Node<ActionNodeData>[] = workflow.actions.map((action) => {
-            const catalogAction = catalog.find((c) => c.identifier === action.actionIdentifier);
-            const nodeData: ActionNodeData = {
-                actionIdentifier: action.actionIdentifier,
-                actionName: catalogAction?.name ?? action.actionIdentifier.split(".").pop() ?? action.actionIdentifier,
-                category: catalogAction?.category ?? "Unknown",
-                parameters: action.parameters,
-                catalogAction,
-                isTargetConnected: false, // Calculated after edge generation
-            };
-            return {
-                id: action.id,
-                type: "action",
-                position: { x: 0, y: 0 }, // Assigned by dagre below
-                data: nodeData,
-                deletable: true,
-            } satisfies Node<ActionNodeData>;
-        });
-
-        const edges: Edge[] = [];
-
-        // 1. Sequential execution edges
-        if (workflow.actions.length > 1) {
-            for (let i = 0; i < workflow.actions.length - 1; i++) {
-                edges.push({
-                    id: `e-${workflow.actions[i].id}-${workflow.actions[i + 1].id}`,
-                    source: workflow.actions[i].id,
-                    target: workflow.actions[i + 1].id,
-                    style: { stroke: "#7c3aed", strokeWidth: 2 },
-                    animated: false,
-                });
-            }
-        }
-
-        // 2. Data flow edges (Magic Variables)
-        workflow.actions.forEach((targetAction) => {
-            Object.values(targetAction.parameters).forEach((paramValue) => {
-                const isMagicVarObj =
-                    typeof paramValue === "object" &&
-                    paramValue !== null &&
-                    "WFSerializationType" in (paramValue as Record<string, unknown>);
-
-                if (isMagicVarObj) {
-                    const magic = paramValue as any;
-                    const sourceId = magic.Value?.OutputUUID;
-                    if (sourceId) {
-                        edges.push({
-                            id: `mv-${sourceId}-${targetAction.id}`,
-                            source: sourceId,
-                            target: targetAction.id,
-                            style: { stroke: "#3b82f6", strokeWidth: 2, strokeDasharray: "5 5" },
-                            animated: true,
-                        });
-                    }
-                }
-            });
-        });
-
-        // Update isTargetConnected for nodes
-        nodes.forEach((node) => {
-            node.data.isTargetConnected = edges.some(e => e.target === node.id);
-        });
-
-        // Generate DAG layout
-        const dagreGraph = new dagre.graphlib.Graph();
-        dagreGraph.setDefaultEdgeLabel(() => ({}));
-        dagreGraph.setGraph({ rankdir: "TB", nodesep: 50, ranksep: 50 });
-
-        nodes.forEach((node) => {
-            dagreGraph.setNode(node.id, { width: 260, height: NODE_HEIGHT });
-        });
-        edges.forEach((edge) => {
-            dagreGraph.setEdge(edge.source, edge.target);
-        });
-
-        dagre.layout(dagreGraph);
-
-        nodes.forEach((node) => {
-            const nodeWithPosition = dagreGraph.node(node.id);
-            node.position = {
-                x: nodeWithPosition.x - 260 / 2 + 320, // Center horizontally + offset
-                y: nodeWithPosition.y - NODE_HEIGHT / 2 + 40, // Center vertically + top padding
-            };
-        });
-
-        return { initialNodes: nodes, initialEdges: edges };
-    }, [workflow, catalog]);
-
-    const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
-    const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
+    const {
+        nodes,
+        edges,
+        setNodes,
+        setEdges,
+        onNodesChange,
+        onEdgesChange,
+        performAutoLayout,
+    } = useEditorLayout(workflow, catalog);
 
     // Sync workflow changes (from inspector edits) back to node data
     useEffect(() => {
         if (!workflow) return;
-        setNodes((prevNodes) =>
+        setNodes((prevNodes: Node<ActionNodeData>[]) =>
             prevNodes.map((node) => {
                 const action = workflow.actions.find((a) => a.id === node.id);
                 if (!action) return node;
@@ -162,12 +70,13 @@ function EditorInner({ catalog }: Props) {
 
     const onConnect: OnConnect = useCallback(
         (params: Connection) => {
-            setEdges((eds) =>
+            setEdges((eds: Edge[]) =>
                 addEdge(
                     {
                         ...params,
+                        animated: false,
                         style: { stroke: "#7c3aed", strokeWidth: 2 },
-                    },
+                    } as Edge,
                     eds
                 )
             );
@@ -208,7 +117,7 @@ function EditorInner({ catalog }: Props) {
             isTargetConnected: false,
         };
 
-        setNodes((nds) => [
+        setNodes((nds: Node<ActionNodeData>[]) => [
             ...nds,
             {
                 id: newAction.id,
@@ -219,39 +128,6 @@ function EditorInner({ catalog }: Props) {
             } satisfies Node<ActionNodeData>,
         ]);
     }, [screenToFlowPosition, addAction, setNodes]);
-
-    // ---------------------------------------------------------------------------
-    // Auto Layout
-    // ---------------------------------------------------------------------------
-    const handleAutoLayout = useCallback(() => {
-        const dagreGraph = new dagre.graphlib.Graph();
-        dagreGraph.setDefaultEdgeLabel(() => ({}));
-        dagreGraph.setGraph({ rankdir: "TB", nodesep: 50, ranksep: 50 });
-
-        nodes.forEach((node) => {
-            dagreGraph.setNode(node.id, { width: 260, height: NODE_HEIGHT });
-        });
-        edges.forEach((edge) => {
-            dagreGraph.setEdge(edge.source, edge.target);
-        });
-
-        dagre.layout(dagreGraph);
-
-        setNodes((nds) =>
-            nds.map((node) => {
-                const nodeWithPosition = dagreGraph.node(node.id);
-                return {
-                    ...node,
-                    position: {
-                        x: nodeWithPosition.x - 260 / 2 + 320,
-                        y: nodeWithPosition.y - NODE_HEIGHT / 2 + 40,
-                    },
-                };
-            })
-        );
-
-        window.requestAnimationFrame(() => fitView({ padding: 0.3, duration: 400 }));
-    }, [nodes, edges, setNodes, fitView]);
 
     // ---------------------------------------------------------------------------
     // Drag-and-drop from sidebar
@@ -294,7 +170,7 @@ function EditorInner({ catalog }: Props) {
                 isTargetConnected: false,
             };
 
-            setNodes((nds) => [
+            setNodes((nds: Node<ActionNodeData>[]) => [
                 ...nds,
                 {
                     id: newAction.id,
@@ -329,7 +205,7 @@ function EditorInner({ catalog }: Props) {
     return (
         <div className="flex h-full flex-col bg-zinc-950">
             <EditorHeader
-                onAutoLayout={handleAutoLayout}
+                onAutoLayout={performAutoLayout}
                 onTogglePreview={() => setShowPreview(true)}
             />
 

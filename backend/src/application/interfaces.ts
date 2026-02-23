@@ -15,7 +15,7 @@ export interface GenerateResult {
  * Port: AI generation. Generates a Workflow from a natural-language prompt.
  */
 export interface AIPort {
-    generate(prompt: string, catalog: CatalogAction[]): Promise<GenerateResult>;
+    generate(prompt: string, catalog: CatalogAction[], lastFeedback?: string): Promise<GenerateResult>;
 }
 
 /**
@@ -25,12 +25,6 @@ export interface PlistGeneratorPort {
     generate(workflow: Workflow): Buffer;
 }
 
-export class SigningError extends Error {
-    constructor(message: string) {
-        super(message);
-        this.name = "SigningError";
-    }
-}
 
 /**
  * Port: Shortcut signing. Wraps the macOS `shortcuts sign` CLI.

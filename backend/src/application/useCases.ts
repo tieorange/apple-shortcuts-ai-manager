@@ -2,18 +2,20 @@ import { readFileSync } from "fs";
 import { createRequire } from "module";
 import { fileURLToPath } from "url";
 import { dirname, join } from "path";
-import { WorkflowSchema } from "../domain/models";
-import type { CatalogAction, Workflow } from "../domain/models";
+import { WorkflowSchema } from "../domain/models.js";
+import type { CatalogAction, Workflow } from "../domain/models.js";
 import type {
     AIPort,
     GenerateResult,
     PlistGeneratorPort,
     SignerPort,
-} from "./interfaces";
-import { SigningError } from "./interfaces";
+} from "./interfaces.js";
+import { SigningError, UserInputError, GenerationError, ValidationError, CompilationError } from "../domain/errors.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
+
+const MAX_GENERATION_ATTEMPTS = 3;
 
 // ---------------------------------------------------------------------------
 // GenerateShortcutUseCase
@@ -38,47 +40,52 @@ export class GenerateShortcutUseCase {
 
         const validActionIdentifiers = new Set(this.catalog.map(a => a.identifier));
         let attempts = 0;
-        let lastFeedback = undefined;
+        let lastFeedback: string | undefined = undefined;
 
-        while (attempts < 3) {
+        while (attempts < MAX_GENERATION_ATTEMPTS) {
             attempts++;
 
-            // 1. Generate from AI
-            const result = await this.ai.generate(trimmed, this.catalog, lastFeedback);
+            try {
+                // 1. Generate from AI (will throw if JSON/Zod parsing fails)
+                const result = await this.ai.generate(trimmed, this.catalog, lastFeedback);
 
-            // 2. Validate structure via Zod
-            const parsed = WorkflowSchema.safeParse(result.workflow);
-            if (!parsed.success) {
-                lastFeedback = `Validation failed on previous attempt:\n${JSON.stringify(parsed.error.flatten(), null, 2)}`;
-                console.log("ZOD VALIDATION FAILURE:", parsed.error.flatten());
-                continue;
-            }
+                const workflow = result.workflow;
+                const validationErrors: string[] = [];
 
-            const workflow = parsed.data;
-            const validationErrors: string[] = [];
+                // 2. Domain validation (e.g., are action identifiers valid?)
+                for (const action of workflow.actions) {
+                    if (!validActionIdentifiers.has(action.actionIdentifier)) {
+                        validationErrors.push(`Invalid actionIdentifier generated: ${action.actionIdentifier}. Must be one of the catalog identifiers.`);
+                    }
+                }
 
-            // 3. Domain validation (e.g., are action identifiers valid?)
-            for (const action of workflow.actions) {
-                if (!validActionIdentifiers.has(action.actionIdentifier)) {
-                    validationErrors.push(`Invalid actionIdentifier generated: ${action.actionIdentifier}. Must be one of the catalog identifiers.`);
+                if (validationErrors.length > 0) {
+                    lastFeedback = `Validation failed on previous attempt:\n${validationErrors.join('\n')}`;
+                    console.log("DOMAIN VALIDATION FAILURE:", validationErrors);
+                    continue;
+                }
+
+                // 3. Success! If we took >1 attempt, add a warning
+                if (attempts > 1 && !result.warnings) {
+                    result.warnings = [];
+                }
+                if (attempts > 1) {
+                    result.warnings!.push(`Recovered from validation errors after ${attempts} attempts`);
+                }
+
+                return { workflow, warnings: result.warnings };
+            } catch (err) {
+                const message = err instanceof Error ? err.message : String(err);
+                lastFeedback = `AI generation failed on previous attempt:\n${message}`;
+                console.log("AI GENERATION/PARSING FAILURE:", message);
+
+                if (attempts >= MAX_GENERATION_ATTEMPTS) {
+                    throw new GenerationError(`Generation failed validation after ${MAX_GENERATION_ATTEMPTS} attempts`, message);
                 }
             }
-
-            if (validationErrors.length > 0) {
-                lastFeedback = `Validation failed on previous attempt:\n${validationErrors.join('\n')}`;
-                console.log("DOMAIN VALIDATION FAILURE:", validationErrors);
-                continue;
-            }
-
-            // 4. Success! If we took >1 attempt, add a warning
-            if (attempts > 1) {
-                result.warnings.push(`Recovered from validation errors after ${attempts} attempts`);
-            }
-
-            return { workflow, warnings: result.warnings };
         }
 
-        throw new GenerationError("Generation failed validation after 3 attempts");
+        throw new GenerationError(`Generation failed validation after ${MAX_GENERATION_ATTEMPTS} attempts`);
     }
 }
 
@@ -146,42 +153,3 @@ export class ExportShortcutUseCase {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Domain Errors
-// ---------------------------------------------------------------------------
-
-export class UserInputError extends Error {
-    readonly statusCode = 400;
-    constructor(message: string) {
-        super(message);
-        this.name = "UserInputError";
-    }
-}
-
-export class GenerationError extends Error {
-    readonly statusCode = 502;
-    readonly details?: unknown;
-    constructor(message: string, details?: unknown) {
-        super(message);
-        this.name = "GenerationError";
-        this.details = details;
-    }
-}
-
-export class ValidationError extends Error {
-    readonly statusCode = 422;
-    readonly details?: unknown;
-    constructor(message: string, details?: unknown) {
-        super(message);
-        this.name = "ValidationError";
-        this.details = details;
-    }
-}
-
-export class CompilationError extends Error {
-    readonly statusCode = 500;
-    constructor(message: string) {
-        super(message);
-        this.name = "CompilationError";
-    }
-}

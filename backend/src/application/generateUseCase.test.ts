@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { GenerateShortcutUseCase } from './useCases.ts';
-import type { AIPort } from './ports.ts';
-import type { CatalogAction } from '../domain/types.ts';
+import { GenerateShortcutUseCase } from "./useCases.js";
+import { GenerationError } from "../domain/errors.js";
+import type { AIPort } from "./interfaces.js";
+import type { CatalogAction } from '../domain/models.js';
 
 describe('GenerateShortcutUseCase', () => {
     let mockAIPort: AIPort;

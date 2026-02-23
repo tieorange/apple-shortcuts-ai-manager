@@ -5,25 +5,14 @@ import { Editor } from "@/presentation/components/editor/Editor";
 import { useWorkflowStore } from "@/presentation/store/workflowStore";
 import type { CatalogAction } from "@/domain/types";
 
-// The frontend fetches the catalog from the backend for display purposes.
-// Fallback to empty array if the backend isn't running — the store still
-// works for editing previously generated workflows.
-async function loadCatalog(): Promise<CatalogAction[]> {
-    try {
-        const res = await fetch("/api/catalog");
-        if (!res.ok) return [];
-        return res.json();
-    } catch {
-        return [];
-    }
-}
+import { apiClient } from "@/infrastructure/apiClient";
 
 export default function App() {
     const workflow = useWorkflowStore((s) => s.workflow);
     const [catalog, setCatalog] = useState<CatalogAction[]>([]);
 
     useEffect(() => {
-        loadCatalog().then(setCatalog).catch(() => setCatalog([]));
+        apiClient.getCatalog().then(setCatalog).catch(() => setCatalog([]));
     }, []);
 
     return (
